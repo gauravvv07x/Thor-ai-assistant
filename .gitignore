@@ -128,3 +128,8 @@ $RECYCLE.BIN/
 /android/app/src/main/assets/capacitor.plugins.json
 *.jks
 *.keystore
+
+/native/www/
+/.api-backup/
+/.next-export/
+/android/local.properties

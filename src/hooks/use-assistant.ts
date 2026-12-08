@@ -256,15 +256,15 @@ export function useAssistant() {
   );
 
   const send = useCallback(
-    async (raw: string) => {
+    async (raw: string, image?: string) => {
       const text = raw.trim();
-      if (!text || thinking) return;
+      if ((!text && !image) || thinking) return;
       setError(null);
 
-      const userMsg: Message = { id: uid(), role: "user", content: text, at: now() };
+      const userMsg: Message = { id: uid(), role: "user", content: text, at: now(), image };
       setMessages((prev) => [...prev, userMsg]);
 
-      const intent = parseIntent(text);
+      const intent = image ? null : parseIntent(text);
       if (intent?.type !== "remember") {
         for (const fact of extractMemory(text)) addMemory(fact, "auto");
       }
@@ -281,11 +281,21 @@ export function useAssistant() {
       setThinking(true);
 
       const history = [...messagesRef.current, userMsg]
-        .filter((m) => m.content.trim() && !m.pending)
-        .map((m) => ({ role: m.role, content: m.content }));
+        .filter((m) => (m.content.trim() || m.image) && !m.pending)
+        .map((m) => {
+          if (!m.image) return { role: m.role, content: m.content };
+          const parts: Array<
+            { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
+          > = [];
+          if (m.content.trim()) parts.push({ type: "text", text: m.content });
+          parts.push({ type: "image_url", image_url: { url: m.image } });
+          return { role: m.role, content: parts };
+        });
 
       try {
-        const res = await fetch("/api/chat", {
+        const base = settingsRef.current.aiBaseUrl?.trim().replace(/\/$/, "") ?? "";
+        if (isNativeApp() && !base) throw new Error("offline");
+        const res = await fetch(`${base}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -319,12 +329,14 @@ export function useAssistant() {
         );
         if (settingsRef.current.speak) speak(acc);
       } catch {
-        const fallback = localReply(text, {
-          tone: settingsRef.current.tone,
-          name: settingsRef.current.name,
-          memory: memoryRef.current,
-          now: now(),
-        });
+        const fallback = image
+          ? "i can see you sent a photo 📸 but i can't read images right now. tell me what's in it and i'll help."
+          : localReply(text, {
+              tone: settingsRef.current.tone,
+              name: settingsRef.current.name,
+              memory: memoryRef.current,
+              now: now(),
+            });
         setMode("local");
         setMessages((prev) =>
           prev.map((m) =>
@@ -332,7 +344,9 @@ export function useAssistant() {
           ),
         );
         if (settingsRef.current.speak) speak(fallback);
-        setError("Couldn't reach the AI service — replied with the offline brain.");
+        if (!isNativeApp() || settingsRef.current.aiBaseUrl) {
+          setError("Couldn't reach the AI service — replied with the offline brain.");
+        }
       } finally {
         setThinking(false);
       }

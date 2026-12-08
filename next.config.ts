@@ -1,10 +1,19 @@
 import type { NextConfig } from "next";
 
+const staticExport = process.env.STATIC_EXPORT === "1";
+
 const nextConfig: NextConfig = {
   reactCompiler: true,
   cacheComponents:false,
+  ...(staticExport
+    ? {
+        output: "export" as const,
+        distDir: ".next-export",
+        trailingSlash: true,
+      }
+    : {}),
   images: {
-    unoptimized: process.env.NODE_ENV === 'development',
+    unoptimized: staticExport || process.env.NODE_ENV === 'development',
     remotePatterns: [
       {
         protocol: 'https',

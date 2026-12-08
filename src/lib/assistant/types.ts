@@ -9,6 +9,7 @@ export type Message = {
   at: number;
   kind?: "command";
   pending?: boolean;
+  image?: string;
 };
 
 export type MemoryFact = {
@@ -41,6 +42,8 @@ export type Settings = {
   voiceprint: number[] | null;
   pin: string | null;
   name: string | null;
+  onboarded: boolean;
+  aiBaseUrl: string | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,6 +53,8 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceprint: null,
   pin: null,
   name: null,
+  onboarded: false,
+  aiBaseUrl: null,
 };
 
 export type Intent =

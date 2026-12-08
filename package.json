@@ -7,9 +7,11 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "NODE_OPTIONS=--max-old-space-size=1024 tsc --noEmit",
-    "android:sync": "cap sync android",
+    "android:sync": "bun scripts/export-web.mjs && cap sync android",
     "android:open": "cap open android",
-    "android:build": "cd android && ./gradlew assembleDebug"
+    "android:build": "cd android && ./gradlew assembleDebug",
+    "export:web": "bun scripts/export-web.mjs",
+    "android:apk": "bun scripts/export-web.mjs && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "7.0.1",

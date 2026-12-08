@@ -1,5 +1,6 @@
 package app.thor.assistant;
 
+import android.Manifest;
 import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -13,7 +14,9 @@ import android.os.Build;
 import android.os.StatFs;
 import android.provider.Settings;
 
+import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -25,8 +28,128 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONArray;
 import org.json.JSONException;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 @CapacitorPlugin(name = "ThorNative")
 public class ThorNativePlugin extends Plugin {
+
+    private static final int REQ_PERMISSIONS = 9042;
+    private static ThorNativePlugin instance;
+    private PluginCall pendingPermissionCall;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (instance == this) instance = null;
+        super.handleOnDestroy();
+    }
+
+    static void notifyPermissionResult(int requestCode, String[] permissions, int[] grantResults) {
+        ThorNativePlugin plugin = instance;
+        if (plugin != null) plugin.finishPermissionRequest(requestCode);
+    }
+
+    private void finishPermissionRequest(int requestCode) {
+        if (requestCode != REQ_PERMISSIONS || pendingPermissionCall == null) return;
+        JSObject ret = new JSObject();
+        for (Map.Entry<String, String> entry : permissionStatus().entrySet()) {
+            ret.put(entry.getKey(), entry.getValue());
+        }
+        pendingPermissionCall.resolve(ret);
+        pendingPermissionCall.setKeepAlive(false);
+        pendingPermissionCall = null;
+    }
+
+    private String[] runtimePermissions() {
+        List<String> perms = new ArrayList<>();
+        perms.add(Manifest.permission.RECORD_AUDIO);
+        perms.add(Manifest.permission.CAMERA);
+        if (Build.VERSION.SDK_INT >= 33) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS);
+            perms.add(Manifest.permission.READ_MEDIA_IMAGES);
+            perms.add(Manifest.permission.READ_MEDIA_VIDEO);
+            perms.add(Manifest.permission.READ_MEDIA_AUDIO);
+        } else {
+            perms.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+        }
+        return perms.toArray(new String[0]);
+    }
+
+    private Map<String, String> permissionStatus() {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (String perm : runtimePermissions()) {
+            map.put(perm, statusOf(perm));
+        }
+        return map;
+    }
+
+    private String statusOf(String perm) {
+        Context ctx = getContext();
+        boolean granted = ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED;
+        if (granted) return "granted";
+        try {
+            if (getActivity() != null && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), perm)) {
+                return "denied";
+            }
+        } catch (Exception ignored) {
+        }
+        return "prompt";
+    }
+
+    @PluginMethod
+    public void getPermissionStatus(PluginCall call) {
+        JSObject ret = new JSObject();
+        for (Map.Entry<String, String> entry : permissionStatus().entrySet()) {
+            ret.put(entry.getKey(), entry.getValue());
+        }
+        ret.put("notificationAccess", hasNotificationAccess());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestPermissions(PluginCall call) {
+        if (getActivity() == null) {
+            call.reject("No activity available");
+            return;
+        }
+        List<String> needed = new ArrayList<>();
+        for (String perm : runtimePermissions()) {
+            if (ContextCompat.checkSelfPermission(getContext(), perm) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(perm);
+            }
+        }
+        if (needed.isEmpty()) {
+            JSObject ret = new JSObject();
+            for (Map.Entry<String, String> entry : permissionStatus().entrySet()) {
+                ret.put(entry.getKey(), entry.getValue());
+            }
+            call.resolve(ret);
+            return;
+        }
+        pendingPermissionCall = call;
+        call.setKeepAlive(true);
+        ActivityCompat.requestPermissions(getActivity(), needed.toArray(new String[0]), REQ_PERMISSIONS);
+    }
+
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.parse("package:" + getContext().getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Couldn't open app settings", e);
+        }
+    }
 
     private boolean hasNotificationAccess() {
         Context ctx = getContext();

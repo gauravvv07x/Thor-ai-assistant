@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Mic, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, ImagePlus, Mic, Sparkles, Square, X } from "lucide-react";
 import { MicOrb } from "@/components/assistant/mic-orb";
 import { Button } from "@/components/ui/button";
 import { useSpeech } from "@/hooks/use-speech";
@@ -41,6 +41,30 @@ function Rich({ text }: { text: string }) {
   );
 }
 
+async function downscale(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("decode failed"));
+    el.src = dataUrl;
+  });
+  const max = 900;
+  const scale = Math.min(1, max / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return dataUrl;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.72);
+}
+
 function Bubble({ message }: { message: Message }) {
   const isUser = message.role === "user";
   return (
@@ -59,6 +83,14 @@ function Bubble({ message }: { message: Message }) {
               : "rounded-bl-md bg-secondary text-secondary-foreground",
           )}
         >
+          {message.image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={message.image}
+              alt="Photo you sent"
+              className="mb-1.5 max-h-64 w-full rounded-lg object-cover"
+            />
+          )}
           {message.pending && !message.content ? (
             <span className="flex items-center gap-1 py-1" aria-label="Thor is thinking">
               <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.3s]" />
@@ -77,8 +109,11 @@ function Bubble({ message }: { message: Message }) {
 export function ChatView({ assistant }: { assistant: Assistant }) {
   const { messages, send, thinking, speaking, mode, error, clearError } = assistant;
   const [draft, setDraft] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const speech = useSpeech((text) => {
     void send(text);
   });
@@ -92,10 +127,22 @@ export function ChatView({ assistant }: { assistant: Assistant }) {
   const submit = (event?: React.FormEvent) => {
     event?.preventDefault();
     const text = draft.trim();
-    if (!text) return;
+    if (!text && !photo) return;
     setDraft("");
-    void send(text);
+    const image = photo;
+    setPhoto(null);
+    void send(text, image ?? undefined);
     inputRef.current?.focus();
+  };
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoError(null);
+    try {
+      setPhoto(await downscale(file));
+    } catch {
+      setPhotoError("Couldn't read that image. Try another one.");
+    }
   };
 
   const micError = speech.error;
@@ -134,6 +181,28 @@ export function ChatView({ assistant }: { assistant: Assistant }) {
         )}
       </div>
 
+      {(photo || photoError) && (
+        <div className="mx-4 mb-2 flex items-center gap-3 rounded-xl border bg-card p-2">
+          {photo ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo} alt="Selected photo" className="size-12 rounded-lg object-cover" />
+              <p className="flex-1 text-xs text-muted-foreground">Photo ready to send</p>
+              <button
+                type="button"
+                onClick={() => setPhoto(null)}
+                aria-label="Remove photo"
+                className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-accent"
+              >
+                <X className="size-4" />
+              </button>
+            </>
+          ) : (
+            <p className="flex-1 text-xs text-destructive">{photoError}</p>
+          )}
+        </div>
+      )}
+
       {(error || micError) && (
         <div className="mx-4 mb-2 flex items-start justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           <span>{micError ?? error}</span>
@@ -157,6 +226,26 @@ export function ChatView({ assistant }: { assistant: Assistant }) {
         style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
       >
         <div className="flex items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              void pickPhoto(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Attach a photo"
+            onClick={() => fileRef.current?.click()}
+            className="size-10 shrink-0 rounded-full text-muted-foreground"
+          >
+            <ImagePlus className="size-4" />
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -184,7 +273,7 @@ export function ChatView({ assistant }: { assistant: Assistant }) {
             type="submit"
             size="icon"
             aria-label="Send message"
-            disabled={!draft.trim() || thinking}
+            disabled={(!draft.trim() && !photo) || thinking}
             className="size-10 shrink-0 rounded-full"
           >
             <ArrowUp className="size-4" />

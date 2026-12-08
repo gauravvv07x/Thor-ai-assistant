@@ -10,4 +10,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ThorNativePlugin.class);
         super.onCreate(savedInstanceState);
     }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        ThorNativePlugin.notifyPermissionResult(requestCode, permissions, grantResults);
+    }
 }

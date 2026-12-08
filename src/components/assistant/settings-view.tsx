@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   BellRing,
+  Download,
   Fingerprint,
   KeyRound,
   Mic,
@@ -61,7 +62,13 @@ function Section({
   );
 }
 
-export function SettingsView({ assistant }: { assistant: Assistant }) {
+export function SettingsView({
+  assistant,
+  onOpenPermissions,
+}: {
+  assistant: Assistant;
+  onOpenPermissions: () => void;
+}) {
   const {
     settings,
     memory,
@@ -78,6 +85,8 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
   } = assistant;
   const voiceprint = useVoiceprint();
   const [nameDraft, setNameDraft] = useState(settings.name ?? "");
+  const [serverDraft, setServerDraft] = useState(settings.aiBaseUrl ?? "");
+  const [serverMsg, setServerMsg] = useState<string | null>(null);
   const [factDraft, setFactDraft] = useState("");
   const [pinDraft, setPinDraft] = useState("");
   const [pinMsg, setPinMsg] = useState<string | null>(null);
@@ -135,6 +144,39 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
             Save
           </Button>
         </div>
+      </Section>
+
+      <Section
+        title="AI server"
+        description="Where Thor sends chats. Leave empty to use the offline brain."
+      >
+        <div className="flex gap-2">
+          <Input
+            value={serverDraft}
+            onChange={(e) => {
+              setServerDraft(e.target.value);
+              setServerMsg(null);
+            }}
+            placeholder="https://your-thor-server.com"
+            aria-label="AI server URL"
+            inputMode="url"
+            autoCapitalize="none"
+            autoComplete="off"
+            className="h-10"
+          />
+          <Button
+            variant="secondary"
+            className="h-10"
+            onClick={() => {
+              const value = serverDraft.trim().replace(/\/$/, "");
+              updateSettings({ aiBaseUrl: value || null });
+              setServerMsg(value ? "Saved. Chats will go through that server." : "Cleared. Using the offline brain.");
+            }}
+          >
+            Save
+          </Button>
+        </div>
+        {serverMsg && <p className="text-xs text-muted-foreground">{serverMsg}</p>}
       </Section>
 
       <Section title="Reply vibe" description="How Thor talks and texts.">
@@ -328,11 +370,9 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
               </p>
             </div>
           </div>
-          {nativeStatus && (
-            <Badge variant={nativeStatus.notificationAccess ? "secondary" : "outline"}>
-              {nativeStatus.notificationAccess ? "Connected" : "Limited"}
-            </Badge>
-          )}
+          <Button variant="outline" size="sm" onClick={onOpenPermissions}>
+            Permissions
+          </Button>
         </div>
 
         {nativeStatus ? (
@@ -358,10 +398,18 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
             </Button>
           </div>
         ) : (
-          <p className="rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-            In the browser, Thor can&apos;t read other apps&apos; notifications, calls or messages. The
-            Android build adds a notification listener and opens the dialer and messages for you.
-          </p>
+          <div className="space-y-2">
+            <p className="rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+              In the browser, Thor can&apos;t read other apps&apos; notifications, calls or messages. The
+              Android build adds a notification listener and opens the dialer and messages for you.
+            </p>
+            <Button variant="secondary" size="sm" className="w-full" asChild>
+              <a href="/downloads/thor.apk" download>
+                <Download className="size-3.5" />
+                Download the Android app
+              </a>
+            </Button>
+          </div>
         )}
       </Section>
 

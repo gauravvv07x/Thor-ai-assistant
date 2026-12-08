@@ -1,8 +1,12 @@
 import { localReply } from "@/lib/assistant/brain";
 import type { MemoryFact, Tone } from "@/lib/assistant/types";
 
+type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 type Body = {
-  messages: { role: "user" | "assistant"; content: string }[];
+  messages: { role: "user" | "assistant"; content: string | ContentPart[] }[];
   memory?: MemoryFact[];
   tone?: Tone;
   name?: string | null;
@@ -22,6 +26,7 @@ function systemPrompt(body: Body) {
     TONE_STYLE[tone],
     "You are honest about limits: you are browser-based, so you cannot read the phone's OS notifications, messages, calls, or control other apps. If asked, say so briefly and offer what you can do.",
     "Never claim to have taken a real action you cannot take. The app handles reminders, timers, opening links, calling and texting natively.",
+    "If the user sends a photo, describe what you can see and help with it. Never identify real people by name.",
     "Keep replies short (1-4 sentences) unless the user asks for detail.",
     body.name ? `The user's name is ${body.name}.` : "",
     memory ? `Things you remember about the user:\n${memory}` : "",
@@ -68,6 +73,17 @@ function localStream(text: string) {
   });
 }
 
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
+export async function OPTIONS() {
+  return new Response(null, { status: 204, headers: CORS });
+}
+
 export async function POST(req: Request) {
   let body: Body;
   try {
@@ -80,7 +96,11 @@ export async function POST(req: Request) {
     return Response.json({ error: "At least one message is required." }, { status: 400 });
   }
 
-  const headers = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" };
+  const headers = {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Cache-Control": "no-store",
+    ...CORS,
+  };
 
   try {
     const stream = await streamProvider(body);
@@ -89,7 +109,22 @@ export async function POST(req: Request) {
     /* fall through to local */
   }
 
-  const last = [...body.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const lastContent = [...body.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const last =
+    typeof lastContent === "string"
+      ? lastContent
+      : lastContent
+          .filter((part): part is { type: "text"; text: string } => part.type === "text")
+          .map((part) => part.text)
+          .join(" ");
+  const hasImage =
+    typeof lastContent !== "string" && lastContent.some((part) => part.type === "image_url");
+
+  if (hasImage && !process.env.AI_API_KEY && !process.env.OPENAI_API_KEY) {
+    const note = "i can see you sent a photo 📸 but my offline brain can't read images. add an AI key to Thor and i'll describe it for you.";
+    return new Response(localStream(note), { headers: { ...headers, "x-assistant-mode": "local" } });
+  }
+
   const reply = localReply(last, {
     tone: body.tone ?? "genz",
     name: body.name ?? null,

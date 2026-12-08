@@ -6,6 +6,7 @@ import { ChatView } from "@/components/assistant/chat-view";
 import { ActivityView } from "@/components/assistant/activity-view";
 import { SettingsView } from "@/components/assistant/settings-view";
 import { LockScreen } from "@/components/assistant/lock-screen";
+import { PermissionsScreen } from "@/components/assistant/permissions-screen";
 import { useAssistant } from "@/hooks/use-assistant";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 export function AssistantShell() {
   const assistant = useAssistant();
   const [tab, setTab] = useState<Tab>("chat");
+  const [showPermissions, setShowPermissions] = useState(false);
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("tab");
@@ -51,6 +53,20 @@ export function AssistantShell() {
     return (
       <Shell>
         <LockScreen assistant={assistant} />
+      </Shell>
+    );
+  }
+
+  if (showPermissions || !assistant.settings.onboarded) {
+    return (
+      <Shell>
+        <PermissionsScreen
+          mode={assistant.settings.onboarded ? "settings" : "onboarding"}
+          onDone={() => {
+            assistant.updateSettings({ onboarded: true });
+            setShowPermissions(false);
+          }}
+        />
       </Shell>
     );
   }
@@ -95,7 +111,9 @@ export function AssistantShell() {
       <main className="flex min-h-0 flex-1 flex-col">
         {tab === "chat" && <ChatView assistant={assistant} />}
         {tab === "activity" && <ActivityView assistant={assistant} />}
-        {tab === "you" && <SettingsView assistant={assistant} />}
+        {tab === "you" && (
+          <SettingsView assistant={assistant} onOpenPermissions={() => setShowPermissions(true)} />
+        )}
       </main>
 
       <nav
