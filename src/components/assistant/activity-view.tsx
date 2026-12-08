@@ -114,7 +114,7 @@ export function ActivityView({ assistant }: { assistant: Assistant }) {
       </div>
 
       <p className="mt-2.5 rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-        Nova runs in the browser, so it can&apos;t read notifications or messages from other apps. Install it
+        Thor runs in the browser, so it can&apos;t read notifications or messages from other apps. Install it
         to your home screen and everything you do here works offline.
       </p>
 

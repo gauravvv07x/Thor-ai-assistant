@@ -315,7 +315,7 @@ export function useAssistant() {
         pushAssistant(`⏰ heads up: ${r.text}`, "command");
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           try {
-            new Notification("Nova", { body: r.text });
+            new Notification("Thor", { body: r.text });
           } catch {
             /* ignore */
           }

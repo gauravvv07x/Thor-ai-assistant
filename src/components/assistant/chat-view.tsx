@@ -60,7 +60,7 @@ function Bubble({ message }: { message: Message }) {
           )}
         >
           {message.pending && !message.content ? (
-            <span className="flex items-center gap-1 py-1" aria-label="Nova is thinking">
+            <span className="flex items-center gap-1 py-1" aria-label="Thor is thinking">
               <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.3s]" />
               <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.15s]" />
               <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground" />
@@ -107,7 +107,7 @@ export function ChatView({ assistant }: { assistant: Assistant }) {
           <div className="flex min-h-full flex-col items-center justify-center gap-6 py-10 text-center">
             <MicOrb state={thinking ? "thinking" : speaking ? "speaking" : "idle"} size="lg" onClick={speech.toggle} />
             <div className="space-y-1.5">
-              <h2 className="text-xl font-semibold tracking-tight">hey, i&apos;m Nova</h2>
+              <h2 className="text-xl font-semibold tracking-tight">hey, i&apos;m Thor</h2>
               <p className="mx-auto max-w-[16rem] text-sm text-muted-foreground">
                 Tap the orb and talk, or type below. I remember what you tell me.
               </p>
@@ -174,8 +174,8 @@ export function ChatView({ assistant }: { assistant: Assistant }) {
             ref={inputRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ask Nova anything…"
-            aria-label="Message Nova"
+            placeholder="Ask Thor anything…"
+            aria-label="Message Thor"
             autoComplete="off"
             enterKeyHint="send"
             className="h-10 min-w-0 flex-1 rounded-full border bg-input/30 px-4 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"

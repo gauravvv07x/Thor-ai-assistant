@@ -16,14 +16,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nova — your voice assistant",
+  title: "Thor — your voice assistant",
   description:
     "A voice-first personal assistant that remembers you, sets reminders, and talks back in your vibe.",
-  applicationName: "Nova",
+  applicationName: "Thor",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "Nova",
+    title: "Thor",
     statusBarStyle: "black-translucent",
   },
   icons: {

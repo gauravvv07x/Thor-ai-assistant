@@ -41,7 +41,7 @@ export function AssistantShell() {
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-4">
           <div className="size-16 animate-pulse rounded-full bg-gradient-to-br from-brand to-brand-2" />
-          <p className="text-sm text-muted-foreground">Waking Nova…</p>
+          <p className="text-sm text-muted-foreground">Waking Thor…</p>
         </div>
       </Shell>
     );
@@ -76,7 +76,7 @@ export function AssistantShell() {
             <Sparkles className="size-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold leading-tight">Nova</p>
+            <p className="text-sm font-semibold leading-tight">Thor</p>
             <p className="truncate text-[11px] text-muted-foreground">{status}</p>
           </div>
         </div>
@@ -84,7 +84,7 @@ export function AssistantShell() {
           <button
             type="button"
             onClick={assistant.lock}
-            aria-label="Lock Nova"
+            aria-label="Lock Thor"
             className="grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <Lock className="size-4" />

@@ -1,6 +1,6 @@
 {
-  "name": "Nova — voice assistant",
-  "short_name": "Nova",
+  "name": "Thor — voice assistant",
+  "short_name": "Thor",
   "description": "A voice-first personal assistant that remembers you, sets reminders, and talks back in your vibe.",
   "start_url": "/",
   "scope": "/",

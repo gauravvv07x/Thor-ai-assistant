@@ -72,7 +72,7 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
     const vector = await voiceprint.capture();
     if (!vector) return;
     updateSettings({ voiceprint: vector, voiceUnlock: true });
-    setVoiceMsg("Voice saved. Nova will ask you to speak on next open.");
+    setVoiceMsg("Voice saved. Thor will ask you to speak on next open.");
   };
 
   const toggleVoiceLock = async (on: boolean) => {
@@ -106,7 +106,7 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
 
   return (
     <section className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-      <Section title="Your name" description="Nova uses it when talking to you.">
+      <Section title="Your name" description="Thor uses it when talking to you.">
         <div className="flex gap-2">
           <Input
             value={nameDraft}
@@ -121,7 +121,7 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
         </div>
       </Section>
 
-      <Section title="Reply vibe" description="How Nova talks and texts.">
+      <Section title="Reply vibe" description="How Thor talks and texts.">
         <div className="grid grid-cols-3 gap-2">
           {TONES.map((t) => {
             const active = settings.tone === t.value;
@@ -150,7 +150,7 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
             <Volume2 className="size-4 text-muted-foreground" />
             <div>
               <p className="text-sm">Speak replies</p>
-              <p className="text-xs text-muted-foreground">Nova reads answers out loud.</p>
+              <p className="text-xs text-muted-foreground">Thor reads answers out loud.</p>
             </div>
           </div>
           <Switch
@@ -244,7 +244,7 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
         </div>
       </Section>
 
-      <Section title="Memory" description="Facts Nova keeps about you on this device.">
+      <Section title="Memory" description="Facts Thor keeps about you on this device.">
         <div className="flex gap-2">
           <Input
             value={factDraft}
@@ -276,7 +276,7 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
 
         {memory.length === 0 ? (
           <p className="rounded-xl border border-dashed px-3 py-5 text-center text-xs text-muted-foreground">
-            No memories yet. Tell Nova “remember my wifi password is …”.
+            No memories yet. Tell Thor “remember my wifi password is …”.
           </p>
         ) : (
           <ul className="space-y-1.5">
@@ -331,7 +331,7 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Reset Nova?</AlertDialogTitle>
+                <AlertDialogTitle>Reset Thor?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This deletes your chat, memories, reminders, voice sample and settings from this
                   device. It can&apos;t be undone.
@@ -354,7 +354,7 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
       </Section>
 
       <p className="py-4 text-center text-[11px] leading-relaxed text-muted-foreground">
-        Nova v1 · browser-based assistant. It can&apos;t access other apps&apos; notifications, messages
+        Thor v1 · browser-based assistant. It can&apos;t access other apps&apos; notifications, messages
         or calls — that needs a native build.
       </p>
     </section>

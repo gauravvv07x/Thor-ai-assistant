@@ -85,9 +85,9 @@ export function localReply(input: string, ctx: Ctx): string {
   if (/\b(who are you|what are you|your name)\b/.test(lower)) {
     return phrase(
       ctx,
-      `i'm nova — your assistant that actually gets you 💫 i can talk, remember stuff about you, set reminders, open apps, and hype you up when needed.`,
-      `I'm Nova, your personal assistant. I can chat, remember details you share, set reminders and run quick actions.`,
-      `I'm Nova, your personal assistant. I can hold conversations, store notes about you, manage reminders and run quick actions.`,
+      `i'm thor — your assistant that actually gets you 💫 i can talk, remember stuff about you, set reminders, open apps, and hype you up when needed.`,
+      `I'm Thor, your personal assistant. I can chat, remember details you share, set reminders and run quick actions.`,
+      `I'm Thor, your personal assistant. I can hold conversations, store notes about you, manage reminders and run quick actions.`,
     );
   }
 

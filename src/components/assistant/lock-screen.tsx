@@ -58,7 +58,7 @@ export function LockScreen({ assistant }: { assistant: Assistant }) {
           size="lg"
           onClick={voiceprint.capturing ? undefined : tryVoice}
         />
-        <h1 className="pt-2 text-xl font-semibold tracking-tight">Nova is locked</h1>
+        <h1 className="pt-2 text-xl font-semibold tracking-tight">Thor is locked</h1>
         <p className="mx-auto max-w-[17rem] text-sm text-muted-foreground">
           Tap the orb and say a few words to unlock with your voice.
         </p>
