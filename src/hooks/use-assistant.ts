@@ -1,0 +1,374 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { parseIntent } from "@/lib/assistant/commands";
+import { localReply } from "@/lib/assistant/brain";
+import { extractMemory, store, uid } from "@/lib/assistant/storage";
+import type {
+  ActivityItem,
+  Intent,
+  MemoryFact,
+  Message,
+  Reminder,
+  Settings,
+  Tone,
+} from "@/lib/assistant/types";
+import { DEFAULT_SETTINGS } from "@/lib/assistant/types";
+import { useSpeechSynthesis } from "@/hooks/use-speech";
+
+function now() {
+  return Date.now();
+}
+
+export function useAssistant() {
+  const [ready, setReady] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [memory, setMemory] = useState<MemoryFact[]>([]);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [thinking, setThinking] = useState(false);
+  const [mode, setMode] = useState<"ai" | "local" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
+
+  const messagesRef = useRef<Message[]>([]);
+  const memoryRef = useRef<MemoryFact[]>([]);
+  const remindersRef = useRef<Reminder[]>([]);
+  const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
+  const firedRef = useRef<Set<string>>(new Set());
+  const { speak, speaking, cancel: cancelSpeech, supported: ttsSupported } = useSpeechSynthesis();
+
+  messagesRef.current = messages;
+  memoryRef.current = memory;
+  remindersRef.current = reminders;
+  settingsRef.current = settings;
+
+  useEffect(() => {
+    setMessages(store.messages.get());
+    setMemory(store.memory.get());
+    setReminders(store.reminders.get());
+    setActivity(store.activity.get());
+    const saved = store.settings.get();
+    setSettings(saved);
+    setLocked(Boolean(saved.voiceUnlock));
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (ready) store.messages.set(messages);
+  }, [messages, ready]);
+  useEffect(() => {
+    if (ready) store.memory.set(memory);
+  }, [memory, ready]);
+  useEffect(() => {
+    if (ready) store.reminders.set(reminders);
+  }, [reminders, ready]);
+  useEffect(() => {
+    if (ready) store.activity.set(activity);
+  }, [activity, ready]);
+  useEffect(() => {
+    if (ready) store.settings.set(settings);
+  }, [settings, ready]);
+
+  const addActivity = useCallback((item: Omit<ActivityItem, "id" | "at">) => {
+    setActivity((prev) => [{ ...item, id: uid(), at: now() }, ...prev].slice(0, 60));
+  }, []);
+
+  const addMemory = useCallback((text: string, source: "auto" | "manual" = "manual") => {
+    const clean = text.trim();
+    if (!clean) return false;
+    if (memoryRef.current.some((f) => f.text.toLowerCase() === clean.toLowerCase())) return false;
+    setMemory((prev) =>
+      prev.some((f) => f.text.toLowerCase() === clean.toLowerCase())
+        ? prev
+        : [{ id: uid(), text: clean, at: now() }, ...prev],
+    );
+    addActivity({ title: "Memory saved", detail: clean, kind: source === "auto" ? "success" : "info" });
+    return true;
+  }, [addActivity]);
+
+  const removeMemory = useCallback((id: string) => {
+    setMemory((prev) => prev.filter((f) => f.id !== id));
+  }, []);
+
+  const pushAssistant = useCallback((content: string, kind?: "command") => {
+    const msg: Message = { id: uid(), role: "assistant", content, at: now(), kind };
+    setMessages((prev) => [...prev, msg]);
+    if (settingsRef.current.speak) speak(content);
+    return msg;
+  }, [speak]);
+
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const clearChat = useCallback(() => {
+    setMessages([]);
+    setError(null);
+  }, []);
+
+  const runIntent = useCallback(
+    (intent: Intent, original: string) => {
+      switch (intent.type) {
+        case "reminder": {
+          if (!intent.dueAt) {
+            pushAssistant(
+              `okay "${intent.text}" — when should i remind you? try "remind me to ${intent.text || "stretch"} at 6pm"`,
+              "command",
+            );
+            return;
+          }
+          const reminder: Reminder = { id: uid(), text: intent.text, dueAt: intent.dueAt, done: false };
+          setReminders((prev) => [reminder, ...prev]);
+          addActivity({ title: "Reminder created", detail: `${intent.text} · ${intent.whenLabel}`, kind: "success" });
+          pushAssistant(`gotchu ⏰ i'll ping you to "${intent.text}" ${intent.whenLabel}`, "command");
+          if (typeof Notification !== "undefined" && Notification.permission === "default") {
+            Notification.requestPermission().catch(() => undefined);
+          }
+          return;
+        }
+        case "timer": {
+          const reminder: Reminder = {
+            id: uid(),
+            text: `Timer · ${intent.label}`,
+            dueAt: now() + intent.ms,
+            done: false,
+          };
+          setReminders((prev) => [reminder, ...prev]);
+          addActivity({ title: "Timer started", detail: intent.label, kind: "info" });
+          pushAssistant(`timer's running for ${intent.label} ⏱️ i'll shout when it's done`, "command");
+          return;
+        }
+        case "open": {
+          addActivity({ title: "Opened app", detail: intent.target, kind: "info" });
+          const opened = window.open(intent.url, "_blank", "noopener,noreferrer");
+          pushAssistant(
+            opened
+              ? `opening ${intent.target} for you → ${intent.url}`
+              : `your browser blocked the popup 🥲 open this yourself: ${intent.url}`,
+            "command",
+          );
+          return;
+        }
+        case "call": {
+          const digits = intent.target.replace(/[^\d+]/g, "");
+          addActivity({ title: "Call started", detail: intent.target, kind: "info" });
+          pushAssistant(`calling ${intent.target} 📞`, "command");
+          window.location.href = `tel:${digits || intent.target}`;
+          return;
+        }
+        case "text": {
+          const digits = intent.target.replace(/[^\d+]/g, "");
+          addActivity({ title: "Message draft", detail: intent.target, kind: "info" });
+          pushAssistant(`opening messages for ${intent.target} 💬`, "command");
+          window.location.href = digits ? `sms:${digits}` : "sms:";
+          return;
+        }
+        case "remember": {
+          const added = addMemory(intent.text);
+          pushAssistant(
+            added ? `locked in 🧠 i'll remember: "${intent.text}"` : `i already had that one saved 🧠`,
+            "command",
+          );
+          return;
+        }
+        case "forget": {
+          const match = memoryRef.current.find((f) =>
+            f.text.toLowerCase().includes(intent.text.toLowerCase()),
+          );
+          if (match) {
+            removeMemory(match.id);
+            pushAssistant(`done, forgot "${match.text}" 🫡`, "command");
+          } else {
+            pushAssistant(`couldn't find a memory matching "${intent.text}"`, "command");
+          }
+          return;
+        }
+        case "status": {
+          const pending = remindersRef.current.filter((r) => !r.done);
+          const next = pending.sort((a, b) => a.dueAt - b.dueAt)[0];
+          const bits = [
+            `${pending.length} pending reminder${pending.length === 1 ? "" : "s"}`,
+            next ? `next up: ${next.text} at ${new Date(next.dueAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "nothing scheduled",
+            `${memoryRef.current.length} thing${memoryRef.current.length === 1 ? "" : "s"} remembered`,
+          ];
+          pushAssistant(
+            `here's your rundown 📱\n\n• ${bits.join("\n• ")}\n\nfor live device stuff (battery, network, storage) check the Activity tab`,
+            "command",
+          );
+          return;
+        }
+        case "clear": {
+          clearChat();
+          pushAssistant("fresh start ✨ chat cleared", "command");
+          return;
+        }
+        case "help": {
+          pushAssistant(
+            `here's what i can do 💫\n\n• "remind me to call mom at 6pm"\n• "set a timer for 10 minutes"\n• "open youtube"\n• "remember my wifi password is ..."\n• "what's on my phone"\n• or just talk to me`,
+            "command",
+          );
+          return;
+        }
+        default:
+          pushAssistant(original, "command");
+      }
+    },
+    [addActivity, addMemory, clearChat, pushAssistant, removeMemory],
+  );
+
+  const send = useCallback(
+    async (raw: string) => {
+      const text = raw.trim();
+      if (!text || thinking) return;
+      setError(null);
+
+      const userMsg: Message = { id: uid(), role: "user", content: text, at: now() };
+      setMessages((prev) => [...prev, userMsg]);
+
+      const intent = parseIntent(text);
+      if (intent?.type !== "remember") {
+        for (const fact of extractMemory(text)) addMemory(fact, "auto");
+      }
+      if (intent) {
+        runIntent(intent, text);
+        return;
+      }
+
+      const assistantId = uid();
+      setMessages((prev) => [
+        ...prev,
+        { id: assistantId, role: "assistant", content: "", at: now(), pending: true },
+      ]);
+      setThinking(true);
+
+      const history = [...messagesRef.current, userMsg]
+        .filter((m) => m.content.trim() && !m.pending)
+        .map((m) => ({ role: m.role, content: m.content }));
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages: history,
+            memory: memoryRef.current,
+            tone: settingsRef.current.tone,
+            name: settingsRef.current.name,
+          }),
+        });
+
+        if (!res.ok || !res.body) throw new Error("bad response");
+        const serverMode = res.headers.get("x-assistant-mode");
+        setMode(serverMode === "ai" ? "ai" : "local");
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let acc = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          acc += decoder.decode(value, { stream: true });
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)),
+          );
+        }
+        acc += decoder.decode();
+        if (!acc.trim()) throw new Error("empty");
+
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content: acc, pending: false } : m)),
+        );
+        if (settingsRef.current.speak) speak(acc);
+      } catch {
+        const fallback = localReply(text, {
+          tone: settingsRef.current.tone,
+          name: settingsRef.current.name,
+          memory: memoryRef.current,
+          now: now(),
+        });
+        setMode("local");
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, content: fallback, pending: false } : m,
+          ),
+        );
+        if (settingsRef.current.speak) speak(fallback);
+        setError("Couldn't reach the AI service — replied with the offline brain.");
+      } finally {
+        setThinking(false);
+      }
+    },
+    [addMemory, runIntent, speak, thinking],
+  );
+
+  useEffect(() => {
+    const check = () => {
+      const due = remindersRef.current.filter((r) => !r.done && r.dueAt <= now());
+      if (!due.length) return;
+      for (const r of due) {
+        if (firedRef.current.has(r.id)) continue;
+        firedRef.current.add(r.id);
+        setReminders((prev) => prev.map((x) => (x.id === r.id ? { ...x, done: true } : x)));
+        addActivity({ title: "Reminder due", detail: r.text, kind: "warn" });
+        pushAssistant(`⏰ heads up: ${r.text}`, "command");
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          try {
+            new Notification("Nova", { body: r.text });
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    };
+    const id = window.setInterval(check, 10000);
+    return () => window.clearInterval(id);
+  }, [addActivity, pushAssistant]);
+
+  const completeReminder = useCallback((id: string) => {
+    setReminders((prev) => prev.map((r) => (r.id === id ? { ...r, done: !r.done } : r)));
+  }, []);
+
+  const removeReminder = useCallback((id: string) => {
+    setReminders((prev) => prev.filter((r) => r.id !== id));
+  }, []);
+
+  const unlock = useCallback(() => {
+    setLocked(false);
+    cancelSpeech();
+  }, [cancelSpeech]);
+
+  const lock = useCallback(() => setLocked(true), []);
+
+  const setTone = useCallback((tone: Tone) => updateSettings({ tone }), [updateSettings]);
+
+  return {
+    ready,
+    messages,
+    memory,
+    reminders,
+    activity,
+    settings,
+    thinking,
+    speaking,
+    ttsSupported,
+    mode,
+    error,
+    locked,
+    send,
+    addMemory,
+    removeMemory,
+    completeReminder,
+    removeReminder,
+    updateSettings,
+    setTone,
+    clearChat,
+    clearError: () => setError(null),
+    unlock,
+    lock,
+    cancelSpeech,
+  };
+}
+
+export type Assistant = ReturnType<typeof useAssistant>;
