@@ -15,6 +15,13 @@ import type {
 } from "@/lib/assistant/types";
 import { DEFAULT_SETTINGS } from "@/lib/assistant/types";
 import { useSpeechSynthesis } from "@/hooks/use-speech";
+import {
+  isNativeApp,
+  nativeThor,
+  type NativeNotification,
+  type NativeStats,
+  type NativeStatus,
+} from "@/lib/native/thor-native";
 
 function now() {
   return Date.now();
@@ -31,15 +38,24 @@ export function useAssistant() {
   const [mode, setMode] = useState<"ai" | "local" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  const [nativeStatus, setNativeStatus] = useState<NativeStatus | null>(null);
+  const [nativeStats, setNativeStats] = useState<NativeStats | null>(null);
+  const [nativeNotifications, setNativeNotifications] = useState<NativeNotification[]>([]);
+  const [nativeBusy, setNativeBusy] = useState(false);
+  const [nativeError, setNativeError] = useState<string | null>(null);
 
   const messagesRef = useRef<Message[]>([]);
   const memoryRef = useRef<MemoryFact[]>([]);
   const remindersRef = useRef<Reminder[]>([]);
+  const notificationsRef = useRef<NativeNotification[]>([]);
+  const statsRef = useRef<NativeStats | null>(null);
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const firedRef = useRef<Set<string>>(new Set());
   const { speak, speaking, cancel: cancelSpeech, supported: ttsSupported } = useSpeechSynthesis();
 
   messagesRef.current = messages;
+  notificationsRef.current = nativeNotifications;
+  statsRef.current = nativeStats;
   memoryRef.current = memory;
   remindersRef.current = reminders;
   settingsRef.current = settings;
@@ -155,14 +171,22 @@ export function useAssistant() {
           const digits = intent.target.replace(/[^\d+]/g, "");
           addActivity({ title: "Call started", detail: intent.target, kind: "info" });
           pushAssistant(`calling ${intent.target} 📞`, "command");
-          window.location.href = `tel:${digits || intent.target}`;
+          if (isNativeApp()) {
+            void nativeThor.dial(digits || intent.target).catch(() => undefined);
+          } else {
+            window.location.href = `tel:${digits || intent.target}`;
+          }
           return;
         }
         case "text": {
           const digits = intent.target.replace(/[^\d+]/g, "");
           addActivity({ title: "Message draft", detail: intent.target, kind: "info" });
           pushAssistant(`opening messages for ${intent.target} 💬`, "command");
-          window.location.href = digits ? `sms:${digits}` : "sms:";
+          if (isNativeApp()) {
+            void nativeThor.sendSms(digits || intent.target).catch(() => undefined);
+          } else {
+            window.location.href = digits ? `sms:${digits}` : "sms:";
+          }
           return;
         }
         case "remember": {
@@ -193,10 +217,23 @@ export function useAssistant() {
             next ? `next up: ${next.text} at ${new Date(next.dueAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "nothing scheduled",
             `${memoryRef.current.length} thing${memoryRef.current.length === 1 ? "" : "s"} remembered`,
           ];
-          pushAssistant(
-            `here's your rundown 📱\n\n• ${bits.join("\n• ")}\n\nfor live device stuff (battery, network, storage) check the Activity tab`,
-            "command",
-          );
+          const stats = statsRef.current;
+          if (stats) {
+            bits.unshift(
+              `battery ${stats.batteryLevel}%${stats.charging ? " and charging" : ""}`,
+              `network: ${stats.networkType}`,
+            );
+          }
+          const feed = notificationsRef.current.slice(0, 6);
+          const feedLines = feed.length
+            ? `\n\nlatest notifications:\n${feed
+                .map((n) => `• ${n.app}: ${[n.title, n.text].filter(Boolean).join(" — ").slice(0, 90)}`)
+                .join("\n")}`
+            : nativeStatus
+              ? "\n\nno notifications captured yet — check that Thor has notification access."
+              : "\n\nfor live device stuff, install the Android app so I can read notifications.";
+
+          pushAssistant(`here's your rundown 📱\n\n• ${bits.join("\n• ")}${feedLines}`, "command");
           return;
         }
         case "clear": {
@@ -303,6 +340,55 @@ export function useAssistant() {
     [addMemory, runIntent, speak, thinking],
   );
 
+  const refreshNative = useCallback(async () => {
+    if (!isNativeApp()) return;
+    setNativeBusy(true);
+    setNativeError(null);
+    try {
+      const [status, stats, feed] = await Promise.all([
+        nativeThor.getStatus(),
+        nativeThor.getDeviceStats(),
+        nativeThor.getNotifications(30),
+      ]);
+      setNativeStatus(status);
+      setNativeStats(stats);
+      setNativeNotifications(feed.notifications ?? []);
+    } catch {
+      setNativeError("Couldn't reach the phone bridge. Reopen Thor and try again.");
+    } finally {
+      setNativeBusy(false);
+    }
+  }, []);
+
+  const connectPhone = useCallback(async () => {
+    if (!isNativeApp()) return;
+    try {
+      await nativeThor.openNotificationSettings();
+    } catch {
+      setNativeError("Couldn't open Android settings. Open Settings › Notifications › Device & app notifications.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !isNativeApp()) return;
+    let cancelled = false;
+    const load = async () => {
+      if (cancelled) return;
+      await refreshNative();
+    };
+    void load();
+    const id = window.setInterval(load, 20000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [ready, refreshNative]);
+
   useEffect(() => {
     const check = () => {
       const due = remindersRef.current.filter((r) => !r.done && r.dueAt <= now());
@@ -368,6 +454,14 @@ export function useAssistant() {
     unlock,
     lock,
     cancelSpeech,
+    nativeStatus,
+    nativeStats,
+    nativeNotifications,
+    nativeBusy,
+    nativeError,
+    refreshNative,
+    connectPhone,
+    clearNativeError: () => setNativeError(null),
   };
 }
 

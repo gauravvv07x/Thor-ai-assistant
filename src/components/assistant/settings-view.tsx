@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import {
+  BellRing,
   Fingerprint,
   KeyRound,
   Mic,
   Plus,
+  Smartphone,
   Sparkles,
   Trash2,
   Volume2,
 } from "lucide-react";
+import { isNativeApp } from "@/lib/native/thor-native";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -59,7 +62,20 @@ function Section({
 }
 
 export function SettingsView({ assistant }: { assistant: Assistant }) {
-  const { settings, memory, addMemory, removeMemory, updateSettings, setTone, clearChat } = assistant;
+  const {
+    settings,
+    memory,
+    addMemory,
+    removeMemory,
+    updateSettings,
+    setTone,
+    clearChat,
+    nativeStatus,
+    nativeNotifications,
+    nativeBusy,
+    refreshNative,
+    connectPhone,
+  } = assistant;
   const voiceprint = useVoiceprint();
   const [nameDraft, setNameDraft] = useState(settings.name ?? "");
   const [factDraft, setFactDraft] = useState("");
@@ -298,6 +314,54 @@ export function SettingsView({ assistant }: { assistant: Assistant }) {
               </li>
             ))}
           </ul>
+        )}
+      </Section>
+
+      <Section title="Your phone" description="What Thor can read on this device.">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Smartphone className="size-4 text-muted-foreground" />
+            <div>
+              <p className="text-sm">{isNativeApp() ? "Android app" : "Browser app"}</p>
+              <p className="text-xs text-muted-foreground">
+                {nativeStatus ? nativeStatus.model : isNativeApp() ? "Bridge unavailable" : "Install the Android build for phone access"}
+              </p>
+            </div>
+          </div>
+          {nativeStatus && (
+            <Badge variant={nativeStatus.notificationAccess ? "secondary" : "outline"}>
+              {nativeStatus.notificationAccess ? "Connected" : "Limited"}
+            </Badge>
+          )}
+        </div>
+
+        {nativeStatus ? (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <BellRing className="size-4 text-muted-foreground" />
+                <div>
+                  <p className="text-sm">Notification access</p>
+                  <p className="text-xs text-muted-foreground">
+                    {nativeStatus.notificationAccess
+                      ? `${nativeNotifications.length} notifications visible`
+                      : "Turn on Thor in Android settings"}
+                  </p>
+                </div>
+              </div>
+              <Button variant="outline" size="sm" onClick={connectPhone}>
+                {nativeStatus.notificationAccess ? "Manage" : "Enable"}
+              </Button>
+            </div>
+            <Button variant="ghost" size="sm" onClick={refreshNative} disabled={nativeBusy}>
+              {nativeBusy ? "Refreshing…" : "Refresh phone data"}
+            </Button>
+          </div>
+        ) : (
+          <p className="rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+            In the browser, Thor can&apos;t read other apps&apos; notifications, calls or messages. The
+            Android build adds a notification listener and opens the dialer and messages for you.
+          </p>
         )}
       </Section>
 

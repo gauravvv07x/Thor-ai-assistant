@@ -6,9 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "NODE_OPTIONS=--max-old-space-size=1024 tsc --noEmit"
+    "typecheck": "NODE_OPTIONS=--max-old-space-size=1024 tsc --noEmit",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android",
+    "android:build": "cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "7.0.1",
+    "@capacitor-community/text-to-speech": "6.1.0",
+    "@capacitor/android": "^7",
+    "@capacitor/core": "^7",
     "@hookform/resolvers": "^5.2.2",
     "@ideavo/webpack-tagger": "^1.0.2",
     "@radix-ui/react-accordion": "^1.2.12",
@@ -62,6 +69,7 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7",
     "@eslint/eslintrc": "^3.3.3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",

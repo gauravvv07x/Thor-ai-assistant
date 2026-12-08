@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useDeviceInfo, formatBytes } from "@/hooks/use-device";
+import { isNativeApp } from "@/lib/native/thor-native";
 import type { Assistant } from "@/hooks/use-assistant";
 import { cn } from "@/lib/utils";
 
@@ -68,10 +69,69 @@ const ACTIVITY_ICON = {
 } as const;
 
 export function ActivityView({ assistant }: { assistant: Assistant }) {
-  const { reminders, activity, completeReminder, removeReminder } = assistant;
+  const {
+    reminders,
+    activity,
+    completeReminder,
+    removeReminder,
+    nativeStatus,
+    nativeStats,
+    nativeNotifications,
+    nativeBusy,
+    nativeError,
+    refreshNative,
+    connectPhone,
+  } = assistant;
   const { info, refresh, refreshing } = useDeviceInfo();
   const pending = reminders.filter((r) => !r.done).sort((a, b) => a.dueAt - b.dueAt);
   const done = reminders.filter((r) => r.done);
+
+  const batteryValue = nativeStats
+    ? `${nativeStats.batteryLevel}%`
+    : info.battery
+      ? `${info.battery.level}%`
+      : "—";
+  const batteryHint = nativeStats
+    ? nativeStats.charging
+      ? "Charging"
+      : "On battery"
+    : info.battery
+      ? info.battery.charging
+        ? "Charging"
+        : "On battery"
+      : "Not exposed here";
+  const networkValue = nativeStats
+    ? nativeStats.online
+      ? nativeStats.networkType === "wifi"
+        ? "Wi-Fi"
+        : nativeStats.networkType === "cellular"
+          ? "Mobile data"
+          : "Online"
+      : "Offline"
+    : info.online
+      ? "Online"
+      : "Offline";
+  const networkHint = nativeStats
+    ? nativeStats.networkType
+    : info.connection?.effectiveType
+      ? `${info.connection.effectiveType.toUpperCase()} connection`
+      : "Connected";
+  const storageValue = nativeStats?.storageUsed != null
+    ? formatBytes(nativeStats.storageUsed)
+    : info.storage
+      ? formatBytes(info.storage.usage)
+      : "—";
+  const storageHint = nativeStats?.storageTotal != null
+    ? `of ${formatBytes(nativeStats.storageTotal)}`
+    : info.storage
+      ? `of ${formatBytes(info.storage.quota)}`
+      : "Unavailable";
+  const deviceValue = nativeStats ? "Android" : info.platform;
+  const deviceHint = nativeStats
+    ? `${nativeStats.model} · Android ${nativeStats.androidVersion}`
+    : info.memoryGb
+      ? `${info.memoryGb} GB RAM · ${info.screen}`
+      : info.screen;
 
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
@@ -80,43 +140,85 @@ export function ActivityView({ assistant }: { assistant: Assistant }) {
           <h2 className="text-lg font-semibold tracking-tight">On your phone</h2>
           <p className="text-xs text-muted-foreground">Live where the browser allows</p>
         </div>
-        <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing}>
-          <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void refresh();
+            void refreshNative();
+          }}
+          disabled={refreshing || nativeBusy}
+        >
+          <RefreshCw className={cn("size-3.5", (refreshing || nativeBusy) && "animate-spin")} />
           Refresh
         </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
         <StatCard
-          icon={info.battery?.charging ? BatteryCharging : BatteryMedium}
+          icon={(nativeStats?.charging ?? info.battery?.charging) ? BatteryCharging : BatteryMedium}
           label="Battery"
-          value={info.battery ? `${info.battery.level}%` : "—"}
-          hint={info.battery ? (info.battery.charging ? "Charging" : "On battery") : "Not exposed here"}
+          value={batteryValue}
+          hint={batteryHint}
         />
-        <StatCard
-          icon={Signal}
-          label="Network"
-          value={info.online ? "Online" : "Offline"}
-          hint={info.connection?.effectiveType ? `${info.connection.effectiveType.toUpperCase()} connection` : "Connected"}
-        />
-        <StatCard
-          icon={HardDrive}
-          label="App storage"
-          value={info.storage ? formatBytes(info.storage.usage) : "—"}
-          hint={info.storage ? `of ${formatBytes(info.storage.quota)}` : "Unavailable"}
-        />
-        <StatCard
-          icon={Smartphone}
-          label="Device"
-          value={info.platform}
-          hint={info.memoryGb ? `${info.memoryGb} GB RAM · ${info.screen}` : info.screen}
-        />
+        <StatCard icon={Signal} label="Network" value={networkValue} hint={networkHint} />
+        <StatCard icon={HardDrive} label="Storage" value={storageValue} hint={storageHint} />
+        <StatCard icon={Smartphone} label="Device" value={deviceValue} hint={deviceHint} />
       </div>
 
-      <p className="mt-2.5 rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-        Thor runs in the browser, so it can&apos;t read notifications or messages from other apps. Install it
-        to your home screen and everything you do here works offline.
-      </p>
+      {nativeError && (
+        <p className="mt-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
+          {nativeError}
+        </p>
+      )}
+
+      {nativeStatus ? (
+        <div className="mt-6">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-sm font-semibold">Phone notifications</h3>
+            <Badge variant={nativeStatus.notificationAccess ? "secondary" : "destructive"}>
+              {nativeStatus.notificationAccess ? `${nativeNotifications.length} recent` : "Access off"}
+            </Badge>
+          </div>
+          {!nativeStatus.notificationAccess ? (
+            <div className="rounded-xl border border-dashed px-3 py-5 text-center">
+              <Bell className="mx-auto size-5 text-muted-foreground" />
+              <p className="mt-2 text-sm font-medium">Let Thor see your notifications</p>
+              <p className="mx-auto mt-0.5 max-w-[18rem] text-xs text-muted-foreground">
+                Turn on Thor under Settings › Notifications › Device &amp; app notifications.
+              </p>
+              <Button variant="secondary" size="sm" className="mt-3" onClick={connectPhone}>
+                Open settings
+              </Button>
+            </div>
+          ) : nativeNotifications.length === 0 ? (
+            <p className="rounded-xl border border-dashed px-3 py-5 text-center text-xs text-muted-foreground">
+              No notifications yet. They&apos;ll appear here as they arrive.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {nativeNotifications.slice(0, 12).map((n) => (
+                <div key={n.id} className="rounded-xl border bg-card px-3 py-2.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate text-xs font-medium text-brand">{n.app}</p>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{relative(n.at)}</span>
+                  </div>
+                  {n.title && <p className="mt-0.5 truncate text-sm">{n.title}</p>}
+                  {n.text && (
+                    <p className="line-clamp-2 text-xs text-muted-foreground">{n.text}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="mt-2.5 rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+          {isNativeApp()
+            ? "Phone bridge unavailable. Reopen the app and try again."
+            : "Thor in the browser can't read notifications or messages from other apps. Install the Android build to unlock the live phone feed."}
+        </p>
+      )}
 
       <div className="mt-6 flex items-center justify-between">
         <h3 className="text-sm font-semibold">Reminders</h3>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Thor</string>
+    <string name="title_activity_main">Thor</string>
+    <string name="package_name">app.thor.assistant</string>
+    <string name="custom_url_scheme">app.thor.assistant</string>
+</resources>
