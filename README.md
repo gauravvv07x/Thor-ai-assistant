@@ -14,14 +14,16 @@ Talk to it, it remembers you, sets reminders, opens apps, and talks back in your
 
 | | |
 |---|---|
-| **Direct APK** | **[Download thor.apk](./public/downloads/thor.apk)** (4.5 MB) |
+| **Direct APK** | **[Download thor.apk](https://github.com/gauravvv07x/Thor-ai-assistant/releases/latest/download/thor.apk)** (4.5 MB) |
+| **All releases** | [github.com/gauravvv07x/Thor-ai-assistant/releases](https://github.com/gauravvv07x/Thor-ai-assistant/releases) |
+| **From source** | [public/downloads/thor.apk](./public/downloads/thor.apk) |
 | Package | `app.thor.assistant` |
 | Requires | Android 6.0 (API 23) or newer |
 | Build | Debug build — sideload only |
 
 ### Install on your phone
 
-1. Download `thor.apk` on your Android phone.
+1. Download `thor.apk` on your Android phone from the link above.
 2. Tap the file and choose **Install**.
 3. If prompted, allow **Install unknown apps** for your browser or file manager.
 4. Open **Thor** and grant microphone, camera, photos and notification permissions on the first screen.
