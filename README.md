@@ -33,12 +33,17 @@ Talk to it, it remembers you, sets reminders, opens apps, and talks back in your
 ## ✨ What Thor does
 
 - **Voice first** — push-to-talk input and spoken replies (native speech + TTS on Android, Web Speech in the browser).
+- **Thor-style voice** — a deep, slow, commanding delivery (low pitch, slower rate) using your device's deepest voice.
+- **17 languages** — Hindi, English, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu, Spanish, French, German, Arabic, Japanese and more, selectable in Settings.
 - **Remembers you** — your name, likes, and facts you ask it to keep, stored on-device.
 - **Commands** — `remind me to call mom at 6pm`, `set a timer for 10 minutes`, `open youtube`, `call mom`, `text Sam`, `draft a reply saying I'll be late`.
 - **Reply vibes** — Gen Z, Chill, or Pro tone.
+- **Hinglish commands** — `mujhe 6 baje yaad dilana`, `youtube kholo`, `10 minute ka timer`.
 - **Photo input** — attach an image and ask about it (needs an AI key/server).
 - **Phone feed (Android)** — a real notification listener shows recent notifications, plus battery, network, storage and device stats.
 - **Voice unlock** — enroll your voice sample, with a PIN fallback. A convenience check, not real biometric security.
+
+> The voice can sound deep and Thor-like, but it is not a clone of the Marvel character's voice. Reproducing an actor's voice needs a custom trained voice model; system TTS cannot do it.
 
 ---
 

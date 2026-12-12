@@ -51,7 +51,13 @@ export function useAssistant() {
   const statsRef = useRef<NativeStats | null>(null);
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const firedRef = useRef<Set<string>>(new Set());
-  const { speak, speaking, cancel: cancelSpeech, supported: ttsSupported } = useSpeechSynthesis();
+  const {
+    speak,
+    speaking,
+    cancel: cancelSpeech,
+    supported: ttsSupported,
+    preview: previewVoice,
+  } = useSpeechSynthesis({ language: settings.language, style: settings.voiceStyle });
 
   messagesRef.current = messages;
   notificationsRef.current = nativeNotifications;
@@ -303,6 +309,7 @@ export function useAssistant() {
             memory: memoryRef.current,
             tone: settingsRef.current.tone,
             name: settingsRef.current.name,
+            language: settingsRef.current.language,
           }),
         });
 
@@ -453,6 +460,7 @@ export function useAssistant() {
     thinking,
     speaking,
     ttsSupported,
+    previewVoice,
     mode,
     error,
     locked,

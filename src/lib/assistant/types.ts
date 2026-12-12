@@ -2,6 +2,8 @@ export type Role = "user" | "assistant";
 
 export type Tone = "genz" | "chill" | "pro";
 
+export type VoiceStyle = "thor" | "natural";
+
 export type Message = {
   id: string;
   role: Role;
@@ -44,6 +46,8 @@ export type Settings = {
   name: string | null;
   onboarded: boolean;
   aiBaseUrl: string | null;
+  language: string;
+  voiceStyle: VoiceStyle;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,6 +59,8 @@ export const DEFAULT_SETTINGS: Settings = {
   name: null,
   onboarded: false,
   aiBaseUrl: null,
+  language: "en-IN",
+  voiceStyle: "thor",
 };
 
 export type Intent =

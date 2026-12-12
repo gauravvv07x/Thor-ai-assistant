@@ -81,6 +81,17 @@ export function parseIntent(input: string, now = Date.now()): Intent | null {
   if (/^(clear|reset|delete)\b.*\b(chat|history|conversation)\b/.test(lower)) return { type: "clear" };
   if (/^(help|what can you do|commands)\b/.test(lower)) return { type: "help" };
 
+  const hindiRemind = text.match(/^(?:mujhe\s+)?(.+?)\s+(?:yaad dilana|yaad dilao|remind karo)(?:\s+(.+))?$/i);
+  if (hindiRemind) {
+    const body = hindiRemind[1]?.trim() ?? "";
+    const whenRaw = hindiRemind[2]?.trim() ?? "";
+    if (body && whenRaw) {
+      const when = parseWhen(whenRaw, now);
+      if (when) return { type: "reminder", text: body, dueAt: when.dueAt, whenLabel: when.label };
+    }
+    return { type: "reminder", text: body, dueAt: 0, whenLabel: "" };
+  }
+
   const remind = text.match(/^remind me(?:\s+(?:to|about))?\s+(.+)$/i);
   if (remind) {
     const body = remind[1].trim();
@@ -94,12 +105,28 @@ export function parseIntent(input: string, now = Date.now()): Intent | null {
     return { type: "reminder", text: body, dueAt: 0, whenLabel: "" };
   }
 
-  const timer = lower.match(/^(?:set\s+)?(?:a\s+)?timer\s+(?:for\s+)?(\d+)\s*(sec|second|seconds|min|minute|minutes|hour|hours)\b/);
+  const hindiTimer = lower.match(/(?:mujhe\s+|mere liye\s+)?(\d+)\s*(sec|second|seconds|min|minute|minutes|hour|hours)\s*(?:ka|ki|ke)?\s*timer/);
+  if (hindiTimer) {
+    const n = Number(hindiTimer[1]);
+    const unit = hindiTimer[2];
+    const ms = /sec/.test(unit) ? n * 1000 : /min/.test(unit) ? n * 60000 : n * 3600000;
+    return { type: "timer", ms, label: unitLabel(n, unit) };
+  }
+
+  const timer = lower.match(/^(?:set\s+)?(?:a\s+)?(?:timer\s+(?:for\s+)?)?(\d+)\s*(sec|second|seconds|min|minute|minutes|hour|hours)\b(?:\s*(?:ka|ki|ke)?\s*timer)?/);
   if (timer) {
     const n = Number(timer[1]);
     const unit = timer[2];
     const ms = /sec/.test(unit) ? n * 1000 : /min/.test(unit) ? n * 60000 : n * 3600000;
     return { type: "timer", ms, label: unitLabel(n, unit) };
+  }
+
+  const hindiOpen = text.match(/^(.+?)\s+(?:kholo|khol do|open karo)$/i);
+  if (hindiOpen) {
+    const target = hindiOpen[1].trim();
+    const key = target.toLowerCase();
+    const url = APP_LINKS[key] ?? `https://www.google.com/search?q=${encodeURIComponent(target)}`;
+    return { type: "open", target, url };
   }
 
   const open = text.match(/^(?:open|launch|go to|show me)\s+(.+)$/i);

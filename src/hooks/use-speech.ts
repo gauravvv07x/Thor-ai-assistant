@@ -2,6 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isNativeApp } from "@/lib/native/thor-native";
+import type { VoiceStyle } from "@/lib/assistant/types";
+
+type VoiceOptions = {
+  language?: string;
+  style?: VoiceStyle;
+};
 
 type SpeechModule = typeof import("@capacitor-community/speech-recognition");
 type TtsModule = typeof import("@capacitor-community/text-to-speech");
@@ -64,7 +70,7 @@ const ERROR_COPY: Record<string, string> = {
   aborted: "",
 };
 
-export function useSpeech(onFinal: (text: string) => void) {
+export function useSpeech(onFinal: (text: string) => void, options: VoiceOptions = {}) {
   const [native, setNative] = useState(false);
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -73,7 +79,9 @@ export function useSpeech(onFinal: (text: string) => void) {
   const recognitionRef = useRef<Recognition | null>(null);
   const finalRef = useRef(onFinal);
   const nativeTextRef = useRef("");
+  const langRef = useRef(options.language ?? "en-IN");
   finalRef.current = onFinal;
+  langRef.current = options.language ?? "en-IN";
 
   useEffect(() => {
     const isNative = isNativeApp();
@@ -153,7 +161,7 @@ export function useSpeech(onFinal: (text: string) => void) {
           nativeTextRef.current = "";
           setInterim("");
           await SpeechRecognition.start({
-            language: navigator.language || "en-US",
+            language: langRef.current,
             maxResults: 1,
             partialResults: true,
             popup: false,
@@ -176,7 +184,7 @@ export function useSpeech(onFinal: (text: string) => void) {
     }
 
     const rec = new Ctor();
-    rec.lang = navigator.language || "en-US";
+    rec.lang = langRef.current;
     rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
@@ -250,11 +258,28 @@ function cleanForSpeech(text: string) {
     .trim();
 }
 
-export function useSpeechSynthesis() {
+function pickVoice(voices: SpeechSynthesisVoice[], language: string, style: VoiceStyle) {
+  const base = language.split("-")[0].toLowerCase();
+  const matching = voices.filter(
+    (v) => v.lang.toLowerCase() === language.toLowerCase() || v.lang.toLowerCase().startsWith(base),
+  );
+  if (matching.length === 0) return null;
+  if (style === "thor") {
+    const deep = matching.find((v) => /male|man|david|george|ravi|hemant|kumar|madhur/i.test(v.name));
+    if (deep) return deep;
+  }
+  return matching.find((v) => v.default) ?? matching[0];
+}
+
+export function useSpeechSynthesis(options: VoiceOptions = {}) {
   const [supported, setSupported] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const native = useRef(false);
   const endTimer = useRef<number | null>(null);
+  const langRef = useRef(options.language ?? "en-IN");
+  const styleRef = useRef<VoiceStyle>(options.style ?? "thor");
+  langRef.current = options.language ?? "en-IN";
+  styleRef.current = options.style ?? "thor";
 
   useEffect(() => {
     native.current = isNativeApp();
@@ -286,15 +311,17 @@ export function useSpeechSynthesis() {
     const clean = cleanForSpeech(text);
     if (!clean) return;
 
+    const thor = styleRef.current === "thor";
+
     if (native.current) {
       setSpeaking(true);
       loadTts()
         .then(({ TextToSpeech }) =>
           TextToSpeech.speak({
             text: clean,
-            lang: "en-US",
-            rate: 1.0,
-            pitch: 1.05,
+            lang: langRef.current,
+            rate: thor ? 0.82 : 1.0,
+            pitch: thor ? 0.45 : 1.05,
             volume: 1.0,
           }),
         )
@@ -310,13 +337,28 @@ export function useSpeechSynthesis() {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.rate = 1.03;
-    utterance.pitch = 1.05;
+    const voice = pickVoice(window.speechSynthesis.getVoices(), langRef.current, styleRef.current);
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = langRef.current;
+    }
+    utterance.rate = thor ? 0.84 : 1.03;
+    utterance.pitch = thor ? 0.5 : 1.05;
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(utterance);
   }, []);
 
-  return { supported, speaking, speak, cancel };
+  const preview = useCallback(() => {
+    const sample =
+      langRef.current.startsWith("hi")
+        ? "मैं थॉर हूँ। बताओ, क्या करना है?"
+        : "I am Thor. Tell me what you need.";
+    speak(sample);
+  }, [speak]);
+
+  return { supported, speaking, speak, cancel, preview };
 }

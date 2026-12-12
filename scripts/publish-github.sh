@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_NAME="Thor ai bot"
+REPO_NAME="${1:-Thor ai assistant}"
 APK="public/downloads/thor.apk"
 
 if [ -z "${GH_TOKEN:-}" ]; then
@@ -15,7 +15,7 @@ echo "Authenticated as $OWNER"
 if gh repo view "$OWNER/$REPO_NAME" >/dev/null 2>&1; then
   echo "Repo already exists: $OWNER/$REPO_NAME"
 else
-  gh repo create "$REPO_NAME" --private --description "Thor — your personal voice assistant (web + Android)" --confirm
+  gh repo create "$REPO_NAME" --private --description "Thor AI Assistant — voice assistant for web and Android" --confirm
 fi
 
 git remote remove origin >/dev/null 2>&1 || true

@@ -3,6 +3,9 @@
 import { useState } from "react";
 import {
   BellRing,
+  Languages,
+  Play,
+  AudioLines,
   Download,
   Fingerprint,
   KeyRound,
@@ -14,6 +17,14 @@ import {
   Volume2,
 } from "lucide-react";
 import { isNativeApp } from "@/lib/native/thor-native";
+import { LANGUAGES } from "@/lib/assistant/languages";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -82,6 +93,7 @@ export function SettingsView({
     nativeBusy,
     refreshNative,
     connectPhone,
+    previewVoice,
   } = assistant;
   const voiceprint = useVoiceprint();
   const [nameDraft, setNameDraft] = useState(settings.name ?? "");
@@ -177,6 +189,74 @@ export function SettingsView({
           </Button>
         </div>
         {serverMsg && <p className="text-xs text-muted-foreground">{serverMsg}</p>}
+      </Section>
+
+      <Section title="Language" description="Thor listens and replies in this language.">
+        <Select
+          value={settings.language}
+          onValueChange={(value) => updateSettings({ language: value })}
+        >
+          <SelectTrigger aria-label="Assistant language" className="h-10 w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LANGUAGES.map((lang) => (
+              <SelectItem key={lang.code} value={lang.code}>
+                <span className="flex w-full items-center justify-between gap-3">
+                  <span>{lang.label}</span>
+                  <span className="text-xs text-muted-foreground">{lang.native}</span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-[11px] text-muted-foreground">
+          Voice input, spoken replies and AI answers use this. Offline replies are English and Hindi;
+          other languages need the AI server.
+        </p>
+      </Section>
+
+      <Section title="Voice style" description="How Thor sounds when speaking.">
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { value: "thor" as const, label: "Thor", hint: "Deep, slow, commanding" },
+            { value: "natural" as const, label: "Natural", hint: "Normal assistant voice" },
+          ].map((option) => {
+            const active = settings.voiceStyle === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => updateSettings({ voiceStyle: option.value })}
+                aria-pressed={active}
+                className={cn(
+                  "rounded-xl border px-2.5 py-2.5 text-left transition-colors",
+                  active ? "border-brand bg-brand/10" : "bg-card hover:bg-accent",
+                )}
+              >
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  <AudioLines className="size-3.5" />
+                  {option.label}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">{option.hint}</span>
+              </button>
+            );
+          })}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => previewVoice()}
+          disabled={!assistant.ttsSupported}
+        >
+          <Play className="size-3.5" />
+          Hear the voice
+        </Button>
+        <p className="rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+          Thor uses your device&apos;s deepest available voice at a lower pitch and slower pace. A true
+          Marvel Thor voice clone needs a custom voice model — browsers and system TTS can&apos;t
+          reproduce an actor&apos;s voice.
+        </p>
       </Section>
 
       <Section title="Reply vibe" description="How Thor talks and texts.">

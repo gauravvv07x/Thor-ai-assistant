@@ -5,6 +5,7 @@ type Ctx = {
   name: string | null;
   memory: MemoryFact[];
   now: number;
+  language?: string;
 };
 
 const pick = <T,>(arr: T[], seed: number) => arr[Math.abs(seed) % arr.length];
@@ -29,8 +30,66 @@ function phrase(ctx: Ctx, genz: string, chill: string, pro: string) {
   return ctx.tone === "genz" ? genz : ctx.tone === "chill" ? chill : pro;
 }
 
+function hindiReply(input: string, ctx: Ctx): string {
+  const text = input.trim();
+  const lower = text.toLowerCase();
+  const seed = text.length + ctx.now;
+  const name = nameOf(ctx);
+
+  if (/^(hi|hey|hello|namaste|namaskar|yo|sup)\b/.test(lower)) {
+    return pick(
+      [
+        `नमस्ते${name ? ` ${name}` : ""} 🙏 बताओ, क्या करना है?`,
+        `हाँ ${name ?? "दोस्त"}, मैं सुन रहा हूँ। बोलो।`,
+      ],
+      seed,
+    );
+  }
+  if (/\b(kaise ho|how are you|kya haal)\b/.test(lower)) {
+    return `मैं ठीक हूँ, धन्यवाद ⚡ तुम बताओ, कैसे हो?`;
+  }
+  if (/\b(time|samay|kitne baje)\b/.test(lower)) {
+    return `अभी ${timeString(ctx.now)} बजे हैं ⏰`;
+  }
+  if (/\b(date|tarikh|aaj kaunsa din)\b/.test(lower)) {
+    return `आज ${dateString(ctx.now)} है 📅`;
+  }
+  if (/\b(tum kaun|who are you|tumhara naam)\b/.test(lower)) {
+    return `मैं थॉर हूँ — तुम्हारा निजी सहायक ⚡ मैं बात कर सकता हूँ, याद रख सकता हूँ, रिमाइंडर लगा सकता हूँ और ऐप्स खोल सकता हूँ।`;
+  }
+  if (/\b(help|madad|kya kar sakte)\b/.test(lower)) {
+    return `मैं ये कर सकता हूँ 💫\n\n• "मुझे 6 बजे याद दिलाना"\n• "10 मिनट का टाइमर लगाओ"\n• "यूट्यूब खोलो"\n• "याद रखना मेरा नाम ... है"\n• या बस बात करो`;
+  }
+  if (/\b(thanks|thank you|shukriya|dhanyavad)\b/.test(lower)) {
+    return `कोई बात नहीं ${name ?? "दोस्त"} 🫶 यही तो मेरा काम है।`;
+  }
+  if (/^(bye|goodbye|alvida|phir milenge)\b/.test(lower)) {
+    return `फिर मिलेंगे ${name ?? ""} ✌️`;
+  }
+  if (/\b(joke|hasao|majak)\b/.test(lower)) {
+    return pick(
+      [
+        `फ़ोन डॉक्टर के पास क्यों गया? क्योंकि उसके बहुत सारे *नोटिफिकेशन* अनसुलझे थे 📱😄`,
+        `मेरी नींद और मेरा स्क्रीन टाइम — दोनों का रिश्ता बहुत जटिल है 💀`,
+      ],
+      seed,
+    );
+  }
+  if (/\b(udaas|sad|tension|stress|thak|tired)\b/.test(lower)) {
+    return `सुनो ${name ?? ""} 🫂 मैं यहाँ हूँ। मन हल्का करना है या कोई एक छोटा कदम लें?`;
+  }
+  if (/\b(weather|mausam|barish)\b/.test(lower)) {
+    return `मौसम की जानकारी मेरे पास नहीं है 🌧️ शहर बताओ, मैं सर्च करने में मदद करूँगा।`;
+  }
+  if (/\b(bored|bore ho)\b/.test(lower)) {
+    return `बोर हो रहे हो? चलो 25 मिनट का फोकस टाइमर लगाएँ, या बस बात करें 🎲`;
+  }
+  return `समझ गया — "${text}"। थोड़ा और बताओ, मैं ध्यान से सुन रहा हूँ 👂`;
+}
+
 export function localReply(input: string, ctx: Ctx): string {
   const text = input.trim();
+  if (ctx.language?.toLowerCase().startsWith("hi")) return hindiReply(input, ctx);
   const lower = text.toLowerCase();
   const seed = text.length + ctx.now;
   const name = nameOf(ctx);

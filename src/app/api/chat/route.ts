@@ -10,6 +10,7 @@ type Body = {
   memory?: MemoryFact[];
   tone?: Tone;
   name?: string | null;
+  language?: string;
 };
 
 const TONE_STYLE: Record<Tone, string> = {
@@ -28,6 +29,9 @@ function systemPrompt(body: Body) {
     "Never claim to have taken a real action you cannot take. The app handles reminders, timers, opening links, calling and texting natively.",
     "If the user sends a photo, describe what you can see and help with it. Never identify real people by name.",
     "Keep replies short (1-4 sentences) unless the user asks for detail.",
+    body.language
+      ? `Always reply in the language with BCP-47 code "${body.language}". Match the user's language if they switch, but default to this one.`
+      : "Reply in the same language the user writes in.",
     body.name ? `The user's name is ${body.name}.` : "",
     memory ? `Things you remember about the user:\n${memory}` : "",
   ]
@@ -130,6 +134,7 @@ export async function POST(req: Request) {
     name: body.name ?? null,
     memory: body.memory ?? [],
     now: Date.now(),
+    language: body.language,
   });
 
   return new Response(localStream(reply), { headers: { ...headers, "x-assistant-mode": "local" } });

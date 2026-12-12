@@ -114,9 +114,12 @@ export function ChatView({ assistant }: { assistant: Assistant }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const speech = useSpeech((text) => {
-    void send(text);
-  });
+  const speech = useSpeech(
+    (text) => {
+      void send(text);
+    },
+    { language: assistant.settings.language },
+  );
 
   useEffect(() => {
     const el = scrollRef.current;
